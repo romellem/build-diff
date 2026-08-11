@@ -3,19 +3,6 @@
  */
 const { spawn, fork } = require('child_process');
 
-function createProcess(processPath, args = [], env = null) {
-	args = [processPath].concat(args);
-
-	return spawn('node', args, {
-		env: Object.assign(
-			{
-				NODE_ENV: 'test',
-			},
-			env
-		),
-	});
-}
-
 function createFork(processPath, args = [], env = null) {
 	const new_env = Object.assign(
 		{},
