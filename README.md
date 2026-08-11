@@ -1,6 +1,6 @@
 # Build Diff
 
-[![npm version](https://badge.fury.io/js/%40designory%2Fbuild-diff.svg)](https://badge.fury.io/js/%40designory%2Fbuild-diff)
+[![npm version](https://badge.fury.io/js/%40romellem%2Fbuild-diff.svg)](https://www.npmjs.com/package/@romellem/build-diff)
 
 A small CLI utility to compare two "build" folders, and copy out the differences between them.
 
@@ -14,9 +14,9 @@ Both of these come standard with macOS and probably most linux/unix flavors.
 ## Install
 
 ```
-$ npm install -g @designory/build-diff
+$ npm install -g @romellem/build-diff
 # or
-$ yarn global add @designory/build-diff
+$ yarn global add @romellem/build-diff
 ```
 
 ## Usage
