@@ -1,5 +1,5 @@
 {
-  "name": "@designory/build-diff",
+  "name": "@romellem/build-diff",
   "version": "0.3.2",
   "description": "A small CLI utility to compare two \"build\" folders, and copy out the differences between them.",
   "main": "index.js",
@@ -12,15 +12,18 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Designory/build-diff.git"
+    "url": "git+https://github.com/romellem/build-diff.git"
   },
   "keywords": [],
   "author": "Matt Wade",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/Designory/build-diff/issues"
+    "url": "https://github.com/romellem/build-diff/issues"
   },
-  "homepage": "https://github.com/Designory/build-diff#readme",
+  "homepage": "https://github.com/romellem/build-diff#readme",
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=8.9.0"
   },
