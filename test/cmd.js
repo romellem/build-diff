@@ -2,7 +2,7 @@
  * @see https://medium.com/@zorrodg/integration-tests-on-node-js-cli-part-1-why-and-how-fa5b1ba552fe
  */
 const { spawn, fork } = require('child_process');
-const concat = require('concat-stream');
+
 function createProcess(processPath, args = [], env = null) {
 	args = [processPath].concat(args);
 
@@ -36,16 +36,25 @@ function execute(processPath, args = [], opts = {}) {
 	const { env = null } = opts;
 	const childProcess = createFork(processPath, args, env);
 	childProcess.stdin.setEncoding('utf-8');
+	let stdout = '';
+	let stderr = '';
+
 	const promise = new Promise((resolve, reject) => {
-		childProcess.stderr.once('data', (err) => {
-			reject(err.toString());
+		childProcess.stdout.on('data', (chunk) => {
+			stdout += chunk;
+		});
+		childProcess.stderr.on('data', (chunk) => {
+			stderr += chunk;
 		});
 		childProcess.on('error', reject);
-		childProcess.stdout.pipe(
-			concat((result) => {
-				resolve(result.toString());
-			})
-		);
+		childProcess.on('close', () => {
+			if (stderr) {
+				reject(stderr);
+				return;
+			}
+
+			resolve(stdout);
+		});
 	});
 	return promise;
 }
