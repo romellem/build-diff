@@ -69,8 +69,8 @@ Options:
 		process.exit(1);
 	}
 
-	// Destructure flags
 	const { quiet, json, output } = argv;
+	const logger = createLogger(quiet);
 
 	if (isInvalidPath(output)) {
 		console.error(
@@ -83,10 +83,9 @@ Options:
 		process.exit(1);
 	}
 
-	!quiet &&
-		console.log(
-			`Comparing "${styleText('magenta', build_old)}" against "${styleText('magenta', build_new)}"...`
-		);
+	logger.log(
+		`Comparing "${styleText('magenta', build_old)}" against "${styleText('magenta', build_new)}"...`
+	);
 
 	// If we are here, both directories exist, so let's compute the differences between them
 
@@ -120,7 +119,7 @@ Options:
 
 	// Copy our changed files over to the output directory!
 	if (files_changed.length) {
-		!quiet && process.stdout.write(styleText('yellow', 'Copying over changed files... '));
+		logger.write(styleText('yellow', 'Copying over changed files... '));
 
 		await Promise.all(
 			files_changed.map(async (file) => {
@@ -131,17 +130,17 @@ Options:
 			})
 		);
 
-		!quiet && console.log(styleText('green', 'Done'));
+		logger.log(styleText('green', 'Done'));
 	}
 
 	// Zip the files up
 	// @todo Use a native option
-	!quiet && process.stdout.write(styleText('yellow', 'Zipping changed files... '));
+	logger.write(styleText('yellow', 'Zipping changed files... '));
 	let relative_output_dir = path.relative(process.cwd(), output_dir);
 	await execPromise(
 		`zip -9 -x "**/.DS_Store" -q -r ${relative_output_dir}.zip ${relative_output_dir}`
 	);
-	!quiet && console.log(styleText('green', 'Done\n'));
+	logger.log(styleText('green', 'Done\n'));
 
 	if (json) {
 		const json_output = {
@@ -179,4 +178,18 @@ async function pathExists(target) {
 	} catch {
 		return false;
 	}
+}
+
+function createLogger(quiet) {
+	if (quiet) {
+		return {
+			log() {},
+			write() {},
+		};
+	}
+
+	return {
+		log: console.log.bind(console),
+		write: process.stdout.write.bind(process.stdout),
+	};
 }
