@@ -25,18 +25,12 @@
     "access": "public"
   },
   "engines": {
-    "node": ">=8.9.0"
+    "node": ">=22.12.0"
   },
   "os": [
     "darwin",
     "linux"
   ],
-  "dependencies": {
-    "colors": "^1.3.3",
-    "fs-extra": "^8.1.0",
-    "lodash": "^4.17.19",
-    "minimist": "^1.2.0"
-  },
   "devDependencies": {
     "concat-stream": "^2.0.0",
     "mocha": "^6.2.0"

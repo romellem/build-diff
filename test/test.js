@@ -1,6 +1,6 @@
-const fs = require('fs-extra');
-const path = require('path');
-const assert = require('assert');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const assert = require('node:assert');
 const diffDirectories = require('../src/gen-diff-object');
 const DEFAULT_BLACKLIST = require('../src/diff-blacklist');
 const cmd = require('./cmd');
@@ -172,13 +172,13 @@ describe('Command Line usage', function () {
 
 		const dir = path.resolve(__dirname, `../${output}`);
 		const zip = path.resolve(__dirname, `../${output}.zip`);
-		let build_folder_exists = await fs.exists(dir);
-		let build_zip_exists = await fs.exists(zip);
+		let build_folder_exists = await pathExists(dir);
+		let build_zip_exists = await pathExists(zip);
 		assert.ok(build_folder_exists);
 		assert.ok(build_zip_exists);
 
-		await fs.remove(dir);
-		await fs.remove(zip);
+		await fs.rm(dir, { recursive: true });
+		await fs.rm(zip);
 	});
 
 	it('should accept custom output dirs', async function () {
@@ -195,13 +195,39 @@ describe('Command Line usage', function () {
 
 			const dir = path.resolve(__dirname, `../${output}`);
 			const zip = path.resolve(__dirname, `../${output}.zip`);
-			let build_folder_exists = await fs.exists(dir);
-			let build_zip_exists = await fs.exists(zip);
+			let build_folder_exists = await pathExists(dir);
+			let build_zip_exists = await pathExists(zip);
 			assert.ok(build_folder_exists);
 			assert.ok(build_zip_exists);
 
-			await fs.remove(dir);
-			await fs.remove(zip);
+			await fs.rm(dir, { recursive: true });
+			await fs.rm(zip);
 		}
 	});
+
+	it('should copy a newly added directory recursively', async function () {
+		const output = 'new_folder_output';
+		let { old_dir, new_dir } = PATHS_LOOKUP['new-folder-with-many-new-files'];
+
+		try {
+			await cmd.execute(bin, ['--output', output, old_dir, new_dir]);
+		} catch (err) {
+			assert.ifError(err);
+		}
+
+		const copiedFile = path.resolve(__dirname, `../${output}/sub/file-1.txt`);
+		assert.ok(await pathExists(copiedFile));
+
+		await fs.rm(path.resolve(__dirname, `../${output}`), { recursive: true });
+		await fs.rm(path.resolve(__dirname, `../${output}.zip`));
+	});
 });
+
+async function pathExists(target) {
+	try {
+		await fs.access(target);
+		return true;
+	} catch {
+		return false;
+	}
+}

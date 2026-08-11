@@ -1,48 +1,39 @@
 #!/usr/bin/env node
 
-const path = require('path');
-const { exec } = require('child_process');
-const { promisify } = require('util');
+const fs = require("node:fs/promises");
+const path = require("node:path");
+const { exec } = require("node:child_process");
+const { parseArgs, promisify, styleText } = require("node:util");
 const execPromise = promisify(exec);
 
-const fs = require('fs-extra');
-const colors = require('colors');
-const parseArgs = require('minimist');
+const hasBinary = require("./src/has-binary");
+const diffDirectories = require("./src/gen-diff-object");
+const isInvalidPath = require("./src/is-invalid-path");
 
-const hasBinary = require('./src/has-binary');
-const diffDirectories = require('./src/gen-diff-object');
-const isInvalidPath = require('./src/is-invalid-path');
-
-const { version } = require('./package.json');
+const { version } = require("./package.json");
 
 (async () => {
-	const has_zip = hasBinary('zip');
-	const has_diff = hasBinary('diff');
+	const has_zip = hasBinary("zip");
+	const has_diff = hasBinary("diff");
 
 	if (!(has_zip && has_diff)) {
 		// prettier-ignore
-		console.error(`Could not find both "${'zip'.yellow}" and "${'diff'.yellow}" binaries, both of which are required. Exiting.`);
+		console.error(`Could not find both "${styleText('yellow', 'zip')}" and "${styleText('yellow', 'diff')}" binaries, both of which are required. Exiting.`);
 		process.exit(1);
 	}
 
-	const arg_options = {
-		boolean: ['quiet', 'json'],
-		string: ['output'],
-		default: {
-			quiet: false,
-			json: false,
-			output: 'build_for_upload',
+	const {
+		values: argv,
+		positionals: [build_old, build_new],
+	} = parseArgs({
+		args: process.argv.slice(2),
+		options: {
+			quiet: { type: "boolean", short: "q", default: false },
+			json: { type: "boolean", short: "j", default: false },
+			output: { type: "string", short: "o", default: "build_for_upload" },
 		},
-		alias: {
-			q: 'quiet',
-			j: 'json',
-			o: 'output',
-		},
-	};
-	const argv = parseArgs(process.argv.slice(2), arg_options);
-
-	// Minimst uses an underscore (`_` for non-keyed arguments)
-	let [build_old, build_new] = argv._;
+		allowPositionals: true,
+	});
 
 	// @todo Have options table automatically generated
 	const usage_message = `
@@ -64,13 +55,15 @@ Options:
 	}
 
 	// Check that build folders exist
-	let build_old_exists = fs.existsSync(build_old);
-	let build_new_exists = fs.existsSync(build_new);
+	let build_old_exists = await pathExists(build_old);
+	let build_new_exists = await pathExists(build_new);
 
 	if (!build_old_exists || !build_new_exists) {
 		console.error(
-			'The passed build directories do not exist:'.red,
-			`\n  "${build_old}"\n  "${build_new}"\n`
+			styleText("red", "The passed build directories do not exist:", {
+				stream: process.stderr,
+			}),
+			`\n  "${build_old}"\n  "${build_new}"\n`,
 		);
 		console.error(usage_message);
 		process.exit(1);
@@ -81,14 +74,21 @@ Options:
 
 	if (isInvalidPath(output)) {
 		console.error(
-			'The passed output directory has invalid characters:'.red,
-			`\n  "${output}"\n`
+			styleText(
+				"red",
+				"The passed output directory has invalid characters:",
+				{ stream: process.stderr },
+			),
+			`\n  "${output}"\n`,
 		);
 		console.error(usage_message);
 		process.exit(1);
 	}
 
-	!quiet && console.log(`Comparing "${build_old.magenta}" against "${build_new.magenta}"...`);
+	!quiet &&
+		console.log(
+			`Comparing "${styleText("magenta", build_old)}" against "${styleText("magenta", build_new)}"...`,
+		);
 
 	// If we are here, both directories exist, so let's compute the differences between them
 
@@ -99,7 +99,9 @@ Options:
 	} = await diffDirectories(build_old, build_new, { quiet });
 
 	if (files_added.length + files_updated + files_deleted.length === 0) {
-		console.error(`No files were different between "${build_old}" and "${build_new}", exiting`);
+		console.error(
+			`No files were different between "${build_old}" and "${build_new}", exiting`,
+		);
 		process.exit(0);
 	}
 
@@ -113,7 +115,7 @@ Options:
 
 	// Create our output directory
 	try {
-		await fs.ensureDir(output_dir);
+		await fs.mkdir(output_dir, { recursive: true });
 	} catch (e) {
 		console.error(`Unable to create output directory at "${output_dir}"`);
 		console.error(e);
@@ -122,54 +124,69 @@ Options:
 
 	// Copy our changed files over to the output directory!
 	if (files_changed.length) {
-		!quiet && process.stdout.write('Copying over changed files... '.yellow);
+		!quiet &&
+			process.stdout.write(
+				styleText("yellow", "Copying over changed files... "),
+			);
 
 		await Promise.all(
-			files_changed.map((file) => {
-				return new Promise((resolve, reject) => {
-					fs.copy(`${build_new}${path.sep}${file}`, `${output_dir}${path.sep}${file}`)
-						.then(() => resolve())
-						.catch(() => reject());
-				});
-			})
+			files_changed.map(async (file) => {
+				const source = path.join(build_new, file);
+				const destination = path.join(output_dir, file);
+				await fs.mkdir(path.dirname(destination), { recursive: true });
+				await fs.cp(source, destination, { recursive: true });
+			}),
 		);
 
-		!quiet && console.log('Done'.green);
+		!quiet && console.log(styleText("green", "Done"));
 	}
 
 	// Zip the files up
 	// @todo Use a native option
-	!quiet && process.stdout.write('Zipping changed files... '.yellow);
+	!quiet &&
+		process.stdout.write(styleText("yellow", "Zipping changed files... "));
 	let relative_output_dir = path.relative(process.cwd(), output_dir);
 	await execPromise(
-		`zip -9 -x "**/.DS_Store" -q -r ${relative_output_dir}.zip ${relative_output_dir}`
+		`zip -9 -x "**/.DS_Store" -q -r ${relative_output_dir}.zip ${relative_output_dir}`,
 	);
-	!quiet && console.log('Done\n'.green);
+	!quiet && console.log(styleText("green", "Done\n"));
 
 	if (json) {
 		const json_output = {
 			filesDeleted: files_deleted,
 			filesChanged: files_changed,
 			outputDir: relative_output_dir,
-			outputZip: relative_output_dir + '.zip',
+			outputZip: relative_output_dir + ".zip",
 		};
 
 		console.log(JSON.stringify(json_output));
 	} else {
 		if (files_deleted.length) {
-			console.log('The following files were deleted:'.red);
-			console.log('  ' + files_deleted.join('\n  ') + '\n');
+			console.log(styleText("red", "The following files were deleted:"));
+			console.log("  " + files_deleted.join("\n  ") + "\n");
 		}
 
 		if (files_changed.length) {
-			console.log('\nThe following files were changed:'.green);
-			console.log('  ' + files_changed.join('\n  ') + '\n');
+			console.log(
+				styleText("green", "\nThe following files were changed:"),
+			);
+			console.log("  " + files_changed.join("\n  ") + "\n");
 		}
 
 		console.log(
-			`All changed files have been copied to ${relative_output_dir.cyan}, and zipped in ${
-				(relative_output_dir + '.zip').cyan
-			}\n`
+			`All changed files have been copied to ${styleText("cyan", relative_output_dir)}, and zipped in ${styleText(
+				"cyan",
+				relative_output_dir + ".zip",
+			)}\n`,
 		);
 	}
 })();
+
+async function pathExists(target) {
+	try {
+		await fs.access(target);
+		return true;
+	} catch {
+		return false;
+	}
+}
