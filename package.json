@@ -7,7 +7,7 @@
     "build-diff": "index.js"
   },
   "scripts": {
-    "test": "mocha",
+    "test": "node --test test/test.js",
     "prepublishOnly": "yarn test"
   },
   "repository": {
@@ -32,7 +32,6 @@
     "linux"
   ],
   "devDependencies": {
-    "mocha": "^11.7.4",
     "prettier": "^3.9.6"
   }
 }

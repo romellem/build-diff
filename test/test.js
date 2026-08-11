@@ -1,4 +1,5 @@
 const fs = require('node:fs/promises');
+const { describe, it } = require('node:test');
 const path = require('node:path');
 const assert = require('node:assert');
 const diffDirectories = require('../src/gen-diff-object');
@@ -15,127 +16,96 @@ const FILES_DELETED = 'filesDeleted';
 const FILES_UPDATED = 'filesUpdated';
 const RESULTS_KEYS = [FILES_ADDED, FILES_DELETED, FILES_UPDATED];
 
-describe('`diffDirectories` method', function () {
-	it('should return three keys: `filesAdded`, `filesDeleted`, and `filesUpdated`', function (done) {
+describe('`diffDirectories` method', () => {
+	it('should return three keys: `filesAdded`, `filesDeleted`, and `filesUpdated`', () => {
 		let { old_dir, new_dir } = PATHS_LOOKUP['no-change'];
 
-		diffDirectories(old_dir, new_dir, { quiet: true })
-			.then((result) => {
-				let keys = Object.keys(result);
-				keys.sort();
+		return diffDirectories(old_dir, new_dir, { quiet: true }).then((result) => {
+			let keys = Object.keys(result);
+			keys.sort();
 
-				assert.deepEqual(keys, RESULTS_KEYS);
-				done();
-			})
-			.catch(done);
+			assert.deepEqual(keys, RESULTS_KEYS);
+		});
 	});
 
-	it('should return empty arrays when no differences are found', function (done) {
+	it('should return empty arrays when no differences are found', () => {
 		let { old_dir, new_dir } = PATHS_LOOKUP['no-change'];
 
-		diffDirectories(old_dir, new_dir, { quiet: true })
-			.then((result) => {
-				RESULTS_KEYS.forEach((key) => {
-					assert.strictEqual(result[key].length, 0);
-				});
-
-				done();
-			})
-			.catch(done);
+		return diffDirectories(old_dir, new_dir, { quiet: true }).then((result) => {
+			RESULTS_KEYS.forEach((key) => {
+				assert.strictEqual(result[key].length, 0);
+			});
+		});
 	});
 
-	it('should find new files', function (done) {
+	it('should find new files', () => {
 		let { old_dir, new_dir } = PATHS_LOOKUP['new-file'];
 
-		diffDirectories(old_dir, new_dir, { quiet: true })
-			.then((result) => {
-				assert.strictEqual(result[FILES_ADDED].length, 1);
-				assert.strictEqual(result[FILES_DELETED].length, 0);
-				assert.strictEqual(result[FILES_UPDATED].length, 0);
-
-				done();
-			})
-			.catch(done);
+		return diffDirectories(old_dir, new_dir, { quiet: true }).then((result) => {
+			assert.strictEqual(result[FILES_ADDED].length, 1);
+			assert.strictEqual(result[FILES_DELETED].length, 0);
+			assert.strictEqual(result[FILES_UPDATED].length, 0);
+		});
 	});
 
-	it('should find new folders', function (done) {
+	it('should find new folders', () => {
 		let { old_dir, new_dir } = PATHS_LOOKUP['new-folder'];
 
-		diffDirectories(old_dir, new_dir, { quiet: true })
-			.then((result) => {
-				assert.strictEqual(result[FILES_ADDED].length, 1);
-				assert.strictEqual(result[FILES_DELETED].length, 0);
-				assert.strictEqual(result[FILES_UPDATED].length, 0);
-
-				done();
-			})
-			.catch(done);
+		return diffDirectories(old_dir, new_dir, { quiet: true }).then((result) => {
+			assert.strictEqual(result[FILES_ADDED].length, 1);
+			assert.strictEqual(result[FILES_DELETED].length, 0);
+			assert.strictEqual(result[FILES_UPDATED].length, 0);
+		});
 	});
 
 	// @todo Remove this test once we _do_ return all files within new folders
-	it('should find new folders but not report all new files within that new folder', function (done) {
+	it('should find new folders but not report all new files within that new folder', () => {
 		let { old_dir, new_dir } = PATHS_LOOKUP['new-folder-with-many-new-files'];
 
-		diffDirectories(old_dir, new_dir, { quiet: true })
-			.then((result) => {
-				// New folder contains 3 files, but just gets reported as one new folder
-				assert.strictEqual(result[FILES_ADDED].length, 1);
-				assert.strictEqual(result[FILES_DELETED].length, 0);
-				assert.strictEqual(result[FILES_UPDATED].length, 0);
-
-				done();
-			})
-			.catch(done);
+		return diffDirectories(old_dir, new_dir, { quiet: true }).then((result) => {
+			// New folder contains 3 files, but just gets reported as one new folder
+			assert.strictEqual(result[FILES_ADDED].length, 1);
+			assert.strictEqual(result[FILES_DELETED].length, 0);
+			assert.strictEqual(result[FILES_UPDATED].length, 0);
+		});
 	});
 
-	it('should find updated files', function (done) {
+	it('should find updated files', () => {
 		let { old_dir, new_dir } = PATHS_LOOKUP['updated-file'];
 
-		diffDirectories(old_dir, new_dir, { quiet: true })
-			.then((result) => {
-				assert.strictEqual(result[FILES_ADDED].length, 0);
-				assert.strictEqual(result[FILES_DELETED].length, 0);
-				assert.strictEqual(result[FILES_UPDATED].length, 1);
-
-				done();
-			})
-			.catch(done);
+		return diffDirectories(old_dir, new_dir, { quiet: true }).then((result) => {
+			assert.strictEqual(result[FILES_ADDED].length, 0);
+			assert.strictEqual(result[FILES_DELETED].length, 0);
+			assert.strictEqual(result[FILES_UPDATED].length, 1);
+		});
 	});
 
-	it('should find deleted files', function (done) {
+	it('should find deleted files', () => {
 		let { old_dir, new_dir } = PATHS_LOOKUP['deleted-file'];
 
-		diffDirectories(old_dir, new_dir, { quiet: true })
-			.then((result) => {
-				assert.strictEqual(result[FILES_ADDED].length, 0);
-				assert.strictEqual(result[FILES_DELETED].length, 1);
-				assert.strictEqual(result[FILES_UPDATED].length, 0);
-
-				done();
-			})
-			.catch(done);
+		return diffDirectories(old_dir, new_dir, { quiet: true }).then((result) => {
+			assert.strictEqual(result[FILES_ADDED].length, 0);
+			assert.strictEqual(result[FILES_DELETED].length, 1);
+			assert.strictEqual(result[FILES_UPDATED].length, 0);
+		});
 	});
 
-	it('should handle new/updated/deleted all at once', function (done) {
+	it('should handle new/updated/deleted all at once', () => {
 		let { old_dir, new_dir } = PATHS_LOOKUP['all-combinations'];
 
-		diffDirectories(old_dir, new_dir, { quiet: true })
-			.then((result) => {
-				// 1 new file + 1 new folder
-				assert.strictEqual(result[FILES_ADDED].length, 2);
-				assert.strictEqual(result[FILES_DELETED].length, 1);
-				assert.strictEqual(result[FILES_UPDATED].length, 1);
-
-				done();
-			})
-			.catch(done);
+		return diffDirectories(old_dir, new_dir, { quiet: true }).then((result) => {
+			// 1 new file + 1 new folder
+			assert.strictEqual(result[FILES_ADDED].length, 2);
+			assert.strictEqual(result[FILES_DELETED].length, 1);
+			assert.strictEqual(result[FILES_UPDATED].length, 1);
+		});
 	});
 
 	// @todo support regex/globs instead of exact matches
-	it('should ignore updated files on blacklist', function (done) {
+	it('should ignore updated files on blacklist', () => {
 		let { old_dir, new_dir } = PATHS_LOOKUP['blacklist-file'];
 
-		diffDirectories(old_dir, new_dir, { quiet: true })
+		return diffDirectories(old_dir, new_dir, { quiet: true })
 			.then((result) => {
 				assert.strictEqual(result[FILES_ADDED].length, 0);
 				assert.strictEqual(result[FILES_DELETED].length, 0);
@@ -153,15 +123,12 @@ describe('`diffDirectories` method', function () {
 				assert.strictEqual(result[FILES_ADDED].length, 0);
 				assert.strictEqual(result[FILES_DELETED].length, 0);
 				assert.strictEqual(result[FILES_UPDATED].length, 0);
-
-				done();
-			})
-			.catch(done);
+			});
 	});
 });
 
-describe('Command Line usage', function () {
-	it('should use "build_for_upload" as default output dir', async function () {
+describe('Command Line usage', () => {
+	it('should use "build_for_upload" as default output dir', async () => {
 		const output = 'build_for_upload';
 		let { old_dir, new_dir } = PATHS_LOOKUP['blacklist-file'];
 		try {
@@ -181,7 +148,7 @@ describe('Command Line usage', function () {
 		await fs.rm(zip);
 	});
 
-	it('should accept custom output dirs', async function () {
+	it('should accept custom output dirs', async () => {
 		const output = 'custom_output';
 		let { old_dir, new_dir } = PATHS_LOOKUP['blacklist-file'];
 
@@ -205,7 +172,7 @@ describe('Command Line usage', function () {
 		}
 	});
 
-	it('should copy a newly added directory recursively', async function () {
+	it('should copy a newly added directory recursively', async () => {
 		const output = 'new_folder_output';
 		let { old_dir, new_dir } = PATHS_LOOKUP['new-folder-with-many-new-files'];
 
