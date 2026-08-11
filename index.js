@@ -1,20 +1,20 @@
 #!/usr/bin/env node
 
-const fs = require("node:fs/promises");
-const path = require("node:path");
-const { exec } = require("node:child_process");
-const { parseArgs, promisify, styleText } = require("node:util");
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { exec } = require('node:child_process');
+const { parseArgs, promisify, styleText } = require('node:util');
 const execPromise = promisify(exec);
 
-const hasBinary = require("./src/has-binary");
-const diffDirectories = require("./src/gen-diff-object");
-const isInvalidPath = require("./src/is-invalid-path");
+const hasBinary = require('./src/has-binary');
+const diffDirectories = require('./src/gen-diff-object');
+const isInvalidPath = require('./src/is-invalid-path');
 
-const { version } = require("./package.json");
+const { version } = require('./package.json');
 
 (async () => {
-	const has_zip = hasBinary("zip");
-	const has_diff = hasBinary("diff");
+	const has_zip = hasBinary('zip');
+	const has_diff = hasBinary('diff');
 
 	if (!(has_zip && has_diff)) {
 		// prettier-ignore
@@ -28,9 +28,9 @@ const { version } = require("./package.json");
 	} = parseArgs({
 		args: process.argv.slice(2),
 		options: {
-			quiet: { type: "boolean", short: "q", default: false },
-			json: { type: "boolean", short: "j", default: false },
-			output: { type: "string", short: "o", default: "build_for_upload" },
+			quiet: { type: 'boolean', short: 'q', default: false },
+			json: { type: 'boolean', short: 'j', default: false },
+			output: { type: 'string', short: 'o', default: 'build_for_upload' },
 		},
 		allowPositionals: true,
 	});
@@ -60,10 +60,10 @@ Options:
 
 	if (!build_old_exists || !build_new_exists) {
 		console.error(
-			styleText("red", "The passed build directories do not exist:", {
+			styleText('red', 'The passed build directories do not exist:', {
 				stream: process.stderr,
 			}),
-			`\n  "${build_old}"\n  "${build_new}"\n`,
+			`\n  "${build_old}"\n  "${build_new}"\n`
 		);
 		console.error(usage_message);
 		process.exit(1);
@@ -74,12 +74,10 @@ Options:
 
 	if (isInvalidPath(output)) {
 		console.error(
-			styleText(
-				"red",
-				"The passed output directory has invalid characters:",
-				{ stream: process.stderr },
-			),
-			`\n  "${output}"\n`,
+			styleText('red', 'The passed output directory has invalid characters:', {
+				stream: process.stderr,
+			}),
+			`\n  "${output}"\n`
 		);
 		console.error(usage_message);
 		process.exit(1);
@@ -87,7 +85,7 @@ Options:
 
 	!quiet &&
 		console.log(
-			`Comparing "${styleText("magenta", build_old)}" against "${styleText("magenta", build_new)}"...`,
+			`Comparing "${styleText('magenta', build_old)}" against "${styleText('magenta', build_new)}"...`
 		);
 
 	// If we are here, both directories exist, so let's compute the differences between them
@@ -99,9 +97,7 @@ Options:
 	} = await diffDirectories(build_old, build_new, { quiet });
 
 	if (files_added.length + files_updated + files_deleted.length === 0) {
-		console.error(
-			`No files were different between "${build_old}" and "${build_new}", exiting`,
-		);
+		console.error(`No files were different between "${build_old}" and "${build_new}", exiting`);
 		process.exit(0);
 	}
 
@@ -124,10 +120,7 @@ Options:
 
 	// Copy our changed files over to the output directory!
 	if (files_changed.length) {
-		!quiet &&
-			process.stdout.write(
-				styleText("yellow", "Copying over changed files... "),
-			);
+		!quiet && process.stdout.write(styleText('yellow', 'Copying over changed files... '));
 
 		await Promise.all(
 			files_changed.map(async (file) => {
@@ -135,49 +128,46 @@ Options:
 				const destination = path.join(output_dir, file);
 				await fs.mkdir(path.dirname(destination), { recursive: true });
 				await fs.cp(source, destination, { recursive: true });
-			}),
+			})
 		);
 
-		!quiet && console.log(styleText("green", "Done"));
+		!quiet && console.log(styleText('green', 'Done'));
 	}
 
 	// Zip the files up
 	// @todo Use a native option
-	!quiet &&
-		process.stdout.write(styleText("yellow", "Zipping changed files... "));
+	!quiet && process.stdout.write(styleText('yellow', 'Zipping changed files... '));
 	let relative_output_dir = path.relative(process.cwd(), output_dir);
 	await execPromise(
-		`zip -9 -x "**/.DS_Store" -q -r ${relative_output_dir}.zip ${relative_output_dir}`,
+		`zip -9 -x "**/.DS_Store" -q -r ${relative_output_dir}.zip ${relative_output_dir}`
 	);
-	!quiet && console.log(styleText("green", "Done\n"));
+	!quiet && console.log(styleText('green', 'Done\n'));
 
 	if (json) {
 		const json_output = {
 			filesDeleted: files_deleted,
 			filesChanged: files_changed,
 			outputDir: relative_output_dir,
-			outputZip: relative_output_dir + ".zip",
+			outputZip: relative_output_dir + '.zip',
 		};
 
 		console.log(JSON.stringify(json_output));
 	} else {
 		if (files_deleted.length) {
-			console.log(styleText("red", "The following files were deleted:"));
-			console.log("  " + files_deleted.join("\n  ") + "\n");
+			console.log(styleText('red', 'The following files were deleted:'));
+			console.log('  ' + files_deleted.join('\n  ') + '\n');
 		}
 
 		if (files_changed.length) {
-			console.log(
-				styleText("green", "\nThe following files were changed:"),
-			);
-			console.log("  " + files_changed.join("\n  ") + "\n");
+			console.log(styleText('green', '\nThe following files were changed:'));
+			console.log('  ' + files_changed.join('\n  ') + '\n');
 		}
 
 		console.log(
-			`All changed files have been copied to ${styleText("cyan", relative_output_dir)}, and zipped in ${styleText(
-				"cyan",
-				relative_output_dir + ".zip",
-			)}\n`,
+			`All changed files have been copied to ${styleText('cyan', relative_output_dir)}, and zipped in ${styleText(
+				'cyan',
+				relative_output_dir + '.zip'
+			)}\n`
 		);
 	}
 })();

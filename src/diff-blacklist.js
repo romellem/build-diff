@@ -1,3 +1,1 @@
-module.exports = [
-	'.DS_Store',
-];
+module.exports = ['.DS_Store'];

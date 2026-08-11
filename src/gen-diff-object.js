@@ -1,8 +1,8 @@
-const CHANGED_FILES_BLACKLIST = require("./diff-blacklist");
+const CHANGED_FILES_BLACKLIST = require('./diff-blacklist');
 
-const path = require("node:path");
-const { exec } = require("node:child_process");
-const { promisify, styleText } = require("node:util");
+const path = require('node:path');
+const { exec } = require('node:child_process');
+const { promisify, styleText } = require('node:util');
 const execPromise = promisify(exec);
 
 /**
@@ -17,18 +17,13 @@ const execPromise = promisify(exec);
 const diffDirectories = async (
 	build_old,
 	build_new,
-	{ blacklist = CHANGED_FILES_BLACKLIST, quiet = false } = {},
+	{ blacklist = CHANGED_FILES_BLACKLIST, quiet = false } = {}
 ) => {
 	let diff_result;
 
 	try {
-		!quiet &&
-			process.stdout.write(
-				styleText("yellow", "Diffing directories... "),
-			);
-		diff_result = await execPromise(
-			`diff -q -r "${build_old}" "${build_new}"`,
-		);
+		!quiet && process.stdout.write(styleText('yellow', 'Diffing directories... '));
+		diff_result = await execPromise(`diff -q -r "${build_old}" "${build_new}"`);
 	} catch (error) {
 		/**
 		 * `diff` exits with code '1' (an error) when it finds differences. But this is actually what we want!
@@ -38,21 +33,18 @@ const diffDirectories = async (
 			diff_result = { stdout: error.stdout };
 		} else {
 			console.error(
-				styleText(
-					"red",
-					'\nThere was an error running the "diff" process:\n',
-					{ stream: process.stderr },
-				),
-				error,
+				styleText('red', '\nThere was an error running the "diff" process:\n', {
+					stream: process.stderr,
+				}),
+				error
 			);
 			process.exit(1);
 		}
 	}
 
-	!quiet && console.log(styleText("green", "Done"));
+	!quiet && console.log(styleText('green', 'Done'));
 
-	!quiet &&
-		process.stdout.write(styleText("yellow", "Parsing diff results... "));
+	!quiet && process.stdout.write(styleText('yellow', 'Parsing diff results... '));
 
 	/**
 	 * @note Documentation notes on `diff` program output:
@@ -91,38 +83,23 @@ const diffDirectories = async (
 	 *     Files build-old/existing-dir/other-file.txt and build-new/existing-dir/other-file.txt differ
 	 */
 	let diff_output = diff_result.stdout;
-	let diff_output_array = diff_output.split("\n").filter((v) => v);
+	let diff_output_array = diff_output.split('\n').filter((v) => v);
 
-	const files_deleted_regex = new RegExp(
-		`^Only in ${build_old}(.*?): (.*)$`,
-		"i",
-	);
-	const files_added_regex = new RegExp(
-		`^Only in ${build_new}(.*?): (.*)$`,
-		"i",
-	);
-	const files_updated_regex = new RegExp(
-		`^Files (.*?) and (.*?) differ$`,
-		"i",
-	);
+	const files_deleted_regex = new RegExp(`^Only in ${build_old}(.*?): (.*)$`, 'i');
+	const files_added_regex = new RegExp(`^Only in ${build_new}(.*?): (.*)$`, 'i');
+	const files_updated_regex = new RegExp(`^Files (.*?) and (.*?) differ$`, 'i');
 
 	// Calculate what files were deleted, added, or updated
-	let files_deleted = diff_output_array.filter((line) =>
-		files_deleted_regex.test(line),
-	);
-	let files_added = diff_output_array.filter((line) =>
-		files_added_regex.test(line),
-	);
-	let files_updated = diff_output_array.filter((line) =>
-		files_updated_regex.test(line),
-	);
+	let files_deleted = diff_output_array.filter((line) => files_deleted_regex.test(line));
+	let files_added = diff_output_array.filter((line) => files_added_regex.test(line));
+	let files_updated = diff_output_array.filter((line) => files_updated_regex.test(line));
 
 	// Parse out real file paths from our above lists
 	files_deleted = files_deleted.map((line) => {
 		let [_match, subdir, file] = files_deleted_regex.exec(line);
 
 		// Trim leading slash on subdir
-		subdir = subdir.replace(/^[/\\]+/, "");
+		subdir = subdir.replace(/^[/\\]+/, '');
 
 		return subdir ? subdir + path.sep + file : file;
 	});
@@ -130,7 +107,7 @@ const diffDirectories = async (
 		let [_match, subdir, file] = files_added_regex.exec(line);
 
 		// Trim leading slash on subdir
-		subdir = subdir.replace(/^[/\\]+/, "");
+		subdir = subdir.replace(/^[/\\]+/, '');
 
 		return subdir ? subdir + path.sep + file : file;
 	});
@@ -139,25 +116,23 @@ const diffDirectories = async (
 		let [_match, old_path] = files_updated_regex.exec(line);
 
 		// Remove build dir from `old_path` and `new_path`, and trim leading slash
-		let file_path = old_path.replace(new RegExp(`^${build_old}`), "");
-		file_path = file_path.replace(/^[/\\]+/, "");
+		let file_path = old_path.replace(new RegExp(`^${build_old}`), '');
+		file_path = file_path.replace(/^[/\\]+/, '');
 
 		return file_path;
 	});
 
 	// Filter files we don't care about
-	[files_added, files_updated, files_deleted] = [
-		files_added,
-		files_updated,
-		files_deleted,
-	].map((list) => list.filter((file) => !blacklist.includes(file)));
+	[files_added, files_updated, files_deleted] = [files_added, files_updated, files_deleted].map(
+		(list) => list.filter((file) => !blacklist.includes(file))
+	);
 
 	// Sort all files alphabetically
 	files_added.sort();
 	files_updated.sort();
 	files_deleted.sort();
 
-	!quiet && console.log(styleText("green", "Done"));
+	!quiet && console.log(styleText('green', 'Done'));
 
 	return {
 		filesAdded: files_added,
