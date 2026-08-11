@@ -33,6 +33,7 @@
   ],
   "devDependencies": {
     "concat-stream": "^2.0.0",
-    "mocha": "^6.2.0"
+    "mocha": "^6.2.0",
+    "prettier": "^3.9.6"
   }
 }
