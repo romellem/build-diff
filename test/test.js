@@ -44,24 +44,107 @@ describe('`diffDirectories` method', () => {
 		assert.strictEqual(result[FILES_UPDATED].length, 0);
 	});
 
-	it('should find new folders', async () => {
+	it('should report the file inside a new folder', async () => {
 		let { old_dir, new_dir } = PATHS_LOOKUP['new-folder'];
 		const result = await diffDirectories(old_dir, new_dir, { quiet: true });
 
-		assert.strictEqual(result[FILES_ADDED].length, 1);
+		assert.deepStrictEqual(result[FILES_ADDED], [path.join('sub', 'file.txt')]);
 		assert.strictEqual(result[FILES_DELETED].length, 0);
 		assert.strictEqual(result[FILES_UPDATED].length, 0);
 	});
 
-	// @todo Remove this test once we _do_ return all files within new folders
-	it('should find new folders but not report all new files within that new folder', async () => {
+	it('should report every file inside a new folder in sorted order', async () => {
 		let { old_dir, new_dir } = PATHS_LOOKUP['new-folder-with-many-new-files'];
 		const result = await diffDirectories(old_dir, new_dir, { quiet: true });
 
-		// New folder contains 3 files, but just gets reported as one new folder
-		assert.strictEqual(result[FILES_ADDED].length, 1);
+		assert.deepStrictEqual(result[FILES_ADDED], [
+			path.join('sub', 'file-1.txt'),
+			path.join('sub', 'file-2.txt'),
+			path.join('sub', 'file-3.txt'),
+		]);
 		assert.strictEqual(result[FILES_DELETED].length, 0);
 		assert.strictEqual(result[FILES_UPDATED].length, 0);
+	});
+
+	it('should skip empty folders and blacklisted paths inside new folders', async (t) => {
+		const root = await fs.mkdtemp('build-diff-');
+		t.after(() => fs.rm(root, { recursive: true }));
+		const old_dir = path.join(root, 'old');
+		const new_dir = path.join(root, 'new');
+		await fs.mkdir(old_dir);
+		await fs.mkdir(path.join(new_dir, 'sub', 'empty'), { recursive: true });
+		await fs.mkdir(path.join(new_dir, 'sub', 'nested'));
+		await fs.mkdir(path.join(new_dir, 'sub', 'ignored'));
+		await fs.writeFile(path.join(new_dir, 'sub', 'nested', 'a file.txt'), '');
+		await fs.writeFile(path.join(new_dir, 'sub', 'skip.txt'), '');
+		await fs.writeFile(path.join(new_dir, 'sub', 'ignored', 'skip.txt'), '');
+
+		const result = await diffDirectories(old_dir, new_dir, {
+			quiet: true,
+			blacklist: [path.join('sub', 'skip.txt'), path.join('sub', 'ignored')],
+		});
+		assert.deepStrictEqual(result[FILES_ADDED], [path.join('sub', 'nested', 'a file.txt')]);
+	});
+
+	it('should distinguish a new build from an old build with the same prefix', async (t) => {
+		const root = await fs.mkdtemp('build-diff-');
+		t.after(() => fs.rm(root, { recursive: true }));
+		const old_dir = path.join(root, 'build-old');
+		const new_dir = path.join(root, 'build');
+		await fs.mkdir(old_dir);
+		await fs.writeFile(path.join(old_dir, 'gone.txt'), '');
+		await fs.mkdir(path.join(new_dir, 'sub'), { recursive: true });
+		await fs.writeFile(path.join(new_dir, 'sub', 'new.txt'), '');
+
+		const result = await diffDirectories(old_dir, new_dir, { quiet: true });
+		assert.deepStrictEqual(result[FILES_DELETED], ['gone.txt']);
+		assert.deepStrictEqual(result[FILES_ADDED], [path.join('sub', 'new.txt')]);
+	});
+
+	it('should expand a new directory with spaces under an existing directory', async (t) => {
+		const root = await fs.mkdtemp('build-diff-');
+		t.after(() => fs.rm(root, { recursive: true }));
+		const old_dir = path.join(root, 'old');
+		const new_dir = path.join(root, 'new');
+		const folder = path.join('shared assets', 'new folder');
+		await fs.mkdir(path.join(old_dir, 'shared assets'), { recursive: true });
+		await fs.mkdir(path.join(new_dir, folder), { recursive: true });
+		await fs.writeFile(path.join(new_dir, folder, 'a file.txt'), 'contents');
+
+		const result = await diffDirectories(old_dir, new_dir, { quiet: true });
+		assert.deepStrictEqual(result[FILES_ADDED], [path.join(folder, 'a file.txt')]);
+	});
+
+	it('should keep UTF-8 directory names under the C locale', async (t) => {
+		const root = await fs.mkdtemp('build-diff-');
+		t.after(() => fs.rm(root, { recursive: true }));
+		const old_dir = path.join(root, 'old');
+		const new_dir = path.join(root, 'new');
+		await fs.mkdir(old_dir);
+		await fs.mkdir(path.join(new_dir, '图片'), { recursive: true });
+		await fs.writeFile(path.join(new_dir, '图片', 'icon.svg'), 'icon');
+
+		const locale = process.env.LC_ALL;
+		t.after(() => {
+			if (locale === undefined) delete process.env.LC_ALL;
+			else process.env.LC_ALL = locale;
+		});
+		process.env.LC_ALL = 'C';
+		const result = await diffDirectories(old_dir, new_dir, { quiet: true });
+		assert.deepStrictEqual(result[FILES_ADDED], [path.join('图片', 'icon.svg')]);
+	});
+
+	it('should handle a build directory containing the diff separator', async (t) => {
+		const root = await fs.mkdtemp('build-diff-');
+		t.after(() => fs.rm(root, { recursive: true }));
+		const old_dir = path.join(root, 'old');
+		const new_dir = path.join(root, 'new: build');
+		await fs.mkdir(old_dir);
+		await fs.mkdir(path.join(new_dir, 'sub'), { recursive: true });
+		await fs.writeFile(path.join(new_dir, 'sub', 'file.txt'), 'contents');
+
+		const result = await diffDirectories(old_dir, new_dir, { quiet: true });
+		assert.deepStrictEqual(result[FILES_ADDED], [path.join('sub', 'file.txt')]);
 	});
 
 	it('should find updated files', async () => {
@@ -86,8 +169,7 @@ describe('`diffDirectories` method', () => {
 		let { old_dir, new_dir } = PATHS_LOOKUP['all-combinations'];
 		const result = await diffDirectories(old_dir, new_dir, { quiet: true });
 
-		// 1 new file + 1 new folder
-		assert.strictEqual(result[FILES_ADDED].length, 2);
+		assert.deepStrictEqual(result[FILES_ADDED], ['new.txt', path.join('sub', 'file.txt')]);
 		assert.strictEqual(result[FILES_DELETED].length, 1);
 		assert.strictEqual(result[FILES_UPDATED].length, 1);
 	});
@@ -159,21 +241,25 @@ describe('Command Line usage', () => {
 		}
 	});
 
-	it('should copy a newly added directory recursively', async () => {
-		const output = 'new_folder_output';
+	it('should list and copy every file in a newly added directory', async (t) => {
+		const output = await fs.mkdtemp('new_folder_output-');
 		let { old_dir, new_dir } = PATHS_LOOKUP['new-folder-with-many-new-files'];
+		t.after(() => fs.rm(output, { recursive: true, force: true }));
+		t.after(() => fs.rm(output + '.zip', { force: true }));
 
-		try {
-			await cmd.execute(bin, ['--output', output, old_dir, new_dir]);
-		} catch (err) {
-			assert.ifError(err);
+		const stdout = await cmd.execute(bin, ['-q', '-j', '--output', output, old_dir, new_dir]);
+		const { filesChanged } = JSON.parse(stdout);
+		assert.deepStrictEqual(filesChanged, [
+			path.join('sub', 'file-1.txt'),
+			path.join('sub', 'file-2.txt'),
+			path.join('sub', 'file-3.txt'),
+		]);
+		for (const file of filesChanged) {
+			assert.deepStrictEqual(
+				await fs.readFile(path.join(output, file)),
+				await fs.readFile(path.join(new_dir, file))
+			);
 		}
-
-		const copiedFile = path.resolve(__dirname, `../${output}/sub/file-1.txt`);
-		assert.ok(await pathExists(copiedFile));
-
-		await fs.rm(path.resolve(__dirname, `../${output}`), { recursive: true });
-		await fs.rm(path.resolve(__dirname, `../${output}.zip`));
 	});
 });
 
