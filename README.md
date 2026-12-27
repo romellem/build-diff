@@ -52,7 +52,7 @@ new/
 └── updated.txt
 ```
 
-Diffing the two folders yields:
+New directories are listed by their individual files, with paths relative to the new build directory.
 
 ```
 $ build-diff old new
@@ -68,7 +68,7 @@ The following files were deleted:
 
 The following files were changed:
   new.txt
-  sub
+  sub/file.txt
   updated.txt
 
 All changed files have been copied to build_for_upload, and zipped in build_for_upload.zip
@@ -86,7 +86,7 @@ $ build-diff --quiet --json old new | jq
   ],
   "filesChanged": [
     "new.txt",
-    "sub",
+    "sub/file.txt",
     "updated.txt"
   ],
   "outputDir": "build_for_upload",
